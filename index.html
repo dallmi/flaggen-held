@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>⚽ Flaggen-Held 🏆</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Comic Sans MS", "Chalkboard SE", "Baloo", system-ui, sans-serif;
+    background: #12222c;               /* dunkler Hintergrund: Spielfeld hebt sich auf dem PC ab */
+    color: #fff;
+    overflow: hidden;
+    touch-action: manipulation;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 460px;
+    max-height: 920px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 14px;
+    padding-top: max(14px, env(safe-area-inset-top));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #4aa3ff 0%, #6fc0ff 45%, #57b84a 45%, #3a9b32 100%);
+    overflow: hidden;
+    container-type: size;              /* macht cqw/cqh-Einheiten relativ zum Spielfeld */
+  }
+  /* Auf großen Bildschirmen (PC/Laptop): abgerundeter "Handy"-Rahmen, zentriert */
+  @media (min-width: 481px), (min-height: 921px) {
+    #app { border-radius: 28px; box-shadow: 0 18px 55px rgba(0,0,0,.55); }
+  }
+
+  /* ---------- Screens ---------- */
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; padding: 24px;
+            opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+  .screen.active { opacity: 1; pointer-events: auto; }
+
+  /* ---------- Start screen ---------- */
+  #start h1 { font-size: 14cqw; line-height: 1.1; text-align: center;
+              text-shadow: 0 4px 0 rgba(0,0,0,.18); }
+  #start .sub { font-size: 5.2cqw; margin: 10px 0 34px; opacity: .95; text-align:center; }
+  .big-btn {
+    font-family: inherit; border: none; cursor: pointer;
+    background: #ffcb05; color: #1c3b1a;
+    font-size: 7cqw; font-weight: 800;
+    padding: 3cqw 6cqw; border-radius: 999px;
+    box-shadow: 0 8px 0 #c79a00, 0 12px 22px rgba(0,0,0,.25);
+    transition: transform .08s, box-shadow .08s;
+  }
+  .big-btn:active { transform: translateY(6px); box-shadow: 0 2px 0 #c79a00, 0 4px 10px rgba(0,0,0,.25); }
+
+  /* ---------- Game screen ---------- */
+  #game { justify-content: flex-start; padding: 0; }
+  .stars { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px;
+           margin: 8px 0 4px; font-size: 26px; min-height: 34px; filter: drop-shadow(0 2px 1px rgba(0,0,0,.2)); }
+  .star { opacity: .35; transition: transform .3s, opacity .3s; }
+  .star.on { opacity: 1; transform: scale(1.15); }
+
+  .prompt { display: flex; align-items: center; justify-content: center; gap: 10px;
+            margin: 6px 0 14px; width: 100%; }
+  .mascot { width: 64px; height: 64px; flex: none; }
+  .mascot.cheer { animation: jump .5s ease 2; }
+  @keyframes jump { 0%,100%{transform:translateY(0) rotate(0)} 30%{transform:translateY(-22px) rotate(-12deg)} 60%{transform:translateY(-6px) rotate(10deg)} }
+  .ask { font-size: 7.5cqw; font-weight: 800; text-shadow: 0 3px 0 rgba(0,0,0,.18); line-height:1.05; }
+  .ask b { color: #ffe34d; }
+  .speaker { font-size: 30px; background: rgba(255,255,255,.25); border: none;
+             border-radius: 50%; width: 52px; height: 52px; flex: none; cursor: pointer;
+             color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.18); }
+  .speaker:active { transform: translateY(3px); }
+
+  .cards { display: flex; flex-direction: column; gap: 10px; width: 100%;
+           padding: 2px 4px 10px; flex: 1; justify-content: center; }
+  .card {
+    background: #fff; border-radius: 18px; padding: 7px; cursor: pointer;
+    box-shadow: 0 7px 0 rgba(0,0,0,.18), 0 10px 18px rgba(0,0,0,.18);
+    transition: transform .08s, box-shadow .12s;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+  .card:active { transform: translateY(5px); box-shadow: 0 3px 0 rgba(0,0,0,.18); }
+  .card svg { height: 19cqh; max-height: 150px; width: auto; max-width: 100%;
+              border-radius: 8px; display: block; margin: 0 auto;
+              border: 2px solid rgba(0,0,0,.12); }
+  .card .label { color: #333; font-size: 4.8cqw; font-weight: 700; padding-bottom: 2px; }
+  .card.wrong { animation: shake .4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-12px)} 40%{transform:translateX(12px)} 60%{transform:translateX(-8px)} 80%{transform:translateX(8px)} }
+  .card.right { animation: pop .45s ease; }
+  @keyframes pop { 0%{transform:scale(1)} 40%{transform:scale(1.08)} 100%{transform:scale(1)} }
+  .card.dim { opacity: .35; pointer-events: none; }
+
+  /* ---------- Win screen ---------- */
+  #win .trophy { font-size: 30cqw; animation: jump .7s ease infinite; }
+  #win h2 { font-size: 9cqw; text-align: center; margin: 6px 0 28px; text-shadow: 0 4px 0 rgba(0,0,0,.18); }
+
+  /* ---------- Confetti ---------- */
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div id="app">
+
+  <!-- Start -->
+  <section id="start" class="screen active">
+    <h1>⚽<br>Flaggen-Held<br>🏆</h1>
+    <p class="sub">Erkennst du die Flaggen<br>der Fußball-Länder?</p>
+    <button class="big-btn" id="startBtn">Los geht's!</button>
+  </section>
+
+  <!-- Game -->
+  <section id="game" class="screen">
+    <div class="stars" id="stars"></div>
+    <div class="prompt">
+      <svg class="mascot" id="mascot" viewBox="0 0 100 100"></svg>
+      <div class="ask">Finde<br><b id="askName">…</b>!</div>
+      <button class="speaker" id="speakBtn" aria-label="Nochmal anhören">🔊</button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <!-- Win -->
+  <section id="win" class="screen">
+    <div class="trophy">🏆</div>
+    <h2>Super gemacht!<br>Du bist ein<br>Flaggen-Held! 🌟</h2>
+    <button class="big-btn" id="againBtn">Nochmal spielen!</button>
+  </section>
+
+</div>
+
+<script>
+"use strict";
+
+/* ===================================================================
+   FLAGGEN-HELD — WM-Flaggen-Lernspiel für Kinder (offline, eine Datei)
+   =================================================================== */
+
+/* ---------- Länder ---------- */
+const COUNTRIES = [
+  { id: "de", name: "Deutschland" },
+  { id: "br", name: "Brasilien" },
+  { id: "ar", name: "Argentinien" },
+  { id: "fr", name: "Frankreich" },
+  { id: "es", name: "Spanien" },
+  { id: "en", name: "England" },
+  { id: "pt", name: "Portugal" },
+  { id: "nl", name: "Niederlande" },
+  { id: "it", name: "Italien" },
+  { id: "us", name: "USA" },
+  { id: "jp", name: "Japan" },
+  { id: "be", name: "Belgien" },
+  { id: "ch", name: "Schweiz" },
+];
+
+const ROUND_LENGTH = 10;   // so viele richtige Flaggen pro Runde
+const CHOICES = 3;         // Anzahl Auswahlkarten
+
+/* ===================================================================
+   FLAGGEN als SVG (viewBox 0 0 90 60, Seitenverhältnis 3:2)
+   Per Code gezeichnet -> immer scharf, komplett offline.
+   =================================================================== */
+function flagSVG(id) {
+  const open = '<svg viewBox="0 0 90 60" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">';
+  const close = '</svg>';
+  let body = "";
+
+  switch (id) {
+    case "de": // schwarz / rot / gold, waagerecht
+      body = rect(0,0,90,20,"#000") + rect(0,20,90,20,"#DD0000") + rect(0,40,90,20,"#FFCE00");
+      break;
+
+    case "fr": // blau / weiß / rot, senkrecht
+      body = rect(0,0,30,60,"#0055A4") + rect(30,0,30,60,"#fff") + rect(60,0,30,60,"#EF4135");
+      break;
+
+    case "it": // grün / weiß / rot, senkrecht
+      body = rect(0,0,30,60,"#009246") + rect(30,0,30,60,"#fff") + rect(60,0,30,60,"#CE2B37");
+      break;
+
+    case "be": // schwarz / gelb / rot, senkrecht
+      body = rect(0,0,30,60,"#0b0b0b") + rect(30,0,30,60,"#FAE042") + rect(60,0,30,60,"#ED2939");
+      break;
+
+    case "nl": // rot / weiß / blau, waagerecht
+      body = rect(0,0,90,20,"#AE1C28") + rect(0,20,90,20,"#fff") + rect(0,40,90,20,"#21468B");
+      break;
+
+    case "jp": // weiß mit roter Sonne
+      body = rect(0,0,90,60,"#fff") + circle(45,30,15,"#BC002D");
+      break;
+
+    case "en": // weiß mit rotem Georgskreuz
+      body = rect(0,0,90,60,"#fff")
+           + rect(0,24,90,12,"#CE1124")   // waagerecht
+           + rect(39,0,12,60,"#CE1124");  // senkrecht
+      break;
+
+    case "es": // rot / gelb (breit) / rot + kleines Wappen
+      body = rect(0,0,90,15,"#AA151B") + rect(0,15,90,30,"#F1BF00") + rect(0,45,90,15,"#AA151B")
+           + roundedRect(14,22,12,16,2,"#AA151B")     // Schildchen
+           + rect(17,25,6,3,"#F1BF00");
+      break;
+
+    case "ar": // hellblau / weiß / hellblau + Sonne
+      body = rect(0,0,90,20,"#74ACDF") + rect(0,20,90,20,"#fff") + rect(0,40,90,20,"#74ACDF")
+           + sun(45,30,5,8.5,"#F6B40E");
+      break;
+
+    case "br": { // grün, gelbe Raute, blaue Kugel mit weißem Band
+      body = rect(0,0,90,60,"#009C3B")
+           + '<polygon points="45,8 82,30 45,52 8,30" fill="#FFDF00"/>'
+           + circle(45,30,11,"#002776")
+           // weißes Band (Klemmpunkt: dünner heller Bogen quer über die Kugel)
+           + '<clipPath id="brc"><circle cx="45" cy="30" r="11"/></clipPath>'
+           + '<path d="M34,33 Q45,27 56,33 L56,30 Q45,24 34,30 Z" fill="#fff" clip-path="url(#brc)"/>';
+      break;
+    }
+
+    case "pt": // grün / rot senkrecht + gelber Ring (Armillarsphäre vereinfacht)
+      body = rect(0,0,36,60,"#046A38") + rect(36,0,54,60,"#DA291C")
+           + ring(36,30,9,2.5,"#FFCC00")
+           + circle(36,30,4.5,"#DA291C")
+           + ring(36,30,4.5,1,"#fff");
+      break;
+
+    case "us": { // Streifen + blaues Feld mit Sternen
+      for (let i = 0; i < 13; i++) {
+        body += rect(0, i*(60/13), 90, 60/13, i % 2 === 0 ? "#B22234" : "#fff");
+      }
+      const cantonH = 60/13*7;
+      body += rect(0,0,36,cantonH,"#3C3B6E");
+      // vereinfachte Sterne als weiße Punkte (5 Reihen)
+      for (let r = 0; r < 5; r++) {
+        const y = 4 + r*(cantonH-6)/4;
+        const cols = r % 2 === 0 ? 5 : 4;
+        for (let c = 0; c < cols; c++) {
+          const x = 5 + c*7 + (r % 2 === 0 ? 0 : 3.5);
+          body += circle(x, y, 1.6, "#fff");
+        }
+      }
+      break;
+    }
+
+    case "ch": // Schweiz: rotes Quadrat mit weißem Kreuz (echte Flagge ist quadratisch)
+      body = rect(15,0,60,60,"#D52B1E")              // rotes Quadrat, mittig
+           + rect(27,24,36,12,"#fff")                // waagerechter Kreuz-Balken
+           + rect(39,12,12,36,"#fff");               // senkrechter Kreuz-Balken
+      break;
+
+    default:
+      body = rect(0,0,90,60,"#ccc");
+  }
+  return open + body + close;
+}
+
+/* SVG-Helfer */
+function rect(x,y,w,h,fill){ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`; }
+function roundedRect(x,y,w,h,r,fill){ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`; }
+function circle(cx,cy,r,fill){ return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`; }
+function ring(cx,cy,r,sw,stroke){ return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${stroke}" stroke-width="${sw}"/>`; }
+function sun(cx,cy,rInner,rOuter,fill){
+  let rays = "";
+  for (let i = 0; i < 16; i++){
+    const a = (i/16)*Math.PI*2;
+    const x1 = cx + Math.cos(a)*rInner, y1 = cy + Math.sin(a)*rInner;
+    const x2 = cx + Math.cos(a)*rOuter, y2 = cy + Math.sin(a)*rOuter;
+    rays += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${fill}" stroke-width="1.4"/>`;
+  }
+  return rays + circle(cx,cy,rInner,fill);
+}
+
+/* Maskottchen: lachender Fußball */
+const MASCOT = `
+  <circle cx="50" cy="50" r="44" fill="#fff" stroke="#222" stroke-width="3"/>
+  <polygon points="50,30 60,38 56,50 44,50 40,38" fill="#222"/>
+  <polygon points="50,30 40,22 50,14 60,22" fill="#222" opacity="0"/>
+  <path d="M50 8 a42 42 0 0 1 26 9 l-8 11 -18 -10z" fill="#222"/>
+  <path d="M50 8 a42 42 0 0 0 -26 9 l8 11 18 -10z" fill="#222"/>
+  <circle cx="38" cy="48" r="5" fill="#222"/>
+  <circle cx="62" cy="48" r="5" fill="#222"/>
+  <circle cx="39" cy="46" r="1.6" fill="#fff"/>
+  <circle cx="63" cy="46" r="1.6" fill="#fff"/>
+  <path d="M36 64 Q50 76 64 64" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>
+`;
+
+/* ===================================================================
+   SOUND (Web Audio API — keine Sound-Dateien nötig)
+   =================================================================== */
+let audioCtx = null;
+function initAudio(){
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+function tone(freq, start, dur, type = "triangle", vol = 0.25){
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+function playCheer(){            // fröhliches Tor-Tönchen (Aufwärts-Arpeggio)
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, i*0.09, 0.18, "triangle", 0.28));
+  tone(1568, 0.40, 0.3, "triangle", 0.22);
+}
+function playWrong(){            // sanftes "uups" (abwärts)
+  tone(330, 0, 0.16, "sine", 0.22);
+  tone(247, 0.14, 0.22, "sine", 0.22);
+}
+
+/* ===================================================================
+   SPRACHE (Web Speech API — nutzt die Stimme des Handys, offline)
+   =================================================================== */
+let germanVoice = null;
+function pickVoice(){
+  if (!("speechSynthesis" in window)) return;
+  const voices = speechSynthesis.getVoices();
+  germanVoice = voices.find(v => /de(-|_)/i.test(v.lang)) ||
+                voices.find(v => /^de/i.test(v.lang)) || null;
+}
+if ("speechSynthesis" in window) {
+  pickVoice();
+  speechSynthesis.onvoiceschanged = pickVoice;
+}
+function speak(text){
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "de-DE";
+  if (germanVoice) u.voice = germanVoice;
+  u.rate = 0.92; u.pitch = 1.15; u.volume = 1;
+  speechSynthesis.speak(u);
+}
+
+/* ===================================================================
+   SPIEL-LOGIK
+   =================================================================== */
+const el = {
+  screens: { start: byId("start"), game: byId("game"), win: byId("win") },
+  startBtn: byId("startBtn"),
+  againBtn: byId("againBtn"),
+  speakBtn: byId("speakBtn"),
+  stars: byId("stars"),
+  ask: byId("askName"),
+  cards: byId("cards"),
+  mascot: byId("mascot"),
+};
+el.mascot.innerHTML = MASCOT;
+
+function byId(id){ return document.getElementById(id); }
+function shuffle(a){ a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function showScreen(name){
+  Object.values(el.screens).forEach(s => s.classList.remove("active"));
+  el.screens[name].classList.add("active");
+}
+
+let queue = [];      // verbleibende Ziel-Länder dieser Runde
+let score = 0;       // gesammelte Sterne
+let current = null;  // aktuelles Ziel-Land
+let locked = false;  // sperrt Eingaben während Animation
+
+function startGame(){
+  initAudio();
+  score = 0;
+  queue = shuffle(COUNTRIES).slice(0, ROUND_LENGTH);
+  buildStars();
+  showScreen("game");
+  nextQuestion();
+}
+
+function buildStars(){
+  el.stars.innerHTML = "";
+  for (let i = 0; i < ROUND_LENGTH; i++){
+    const s = document.createElement("span");
+    s.className = "star"; s.textContent = "★";
+    el.stars.appendChild(s);
+  }
+}
+function lightStars(){
+  const stars = el.stars.children;
+  for (let i = 0; i < stars.length; i++) stars[i].classList.toggle("on", i < score);
+}
+
+function nextQuestion(){
+  if (queue.length === 0){ winRound(); return; }
+  current = queue.shift();
+  el.ask.textContent = current.name;
+
+  // Auswahl: korrektes Land + zufällige andere
+  const distractors = shuffle(COUNTRIES.filter(c => c.id !== current.id)).slice(0, CHOICES - 1);
+  const options = shuffle([current, ...distractors]);
+
+  el.cards.innerHTML = "";
+  options.forEach(c => el.cards.appendChild(makeCard(c)));
+
+  locked = false;
+  // kleine Pause, dann ansagen
+  setTimeout(() => askAloud(), 350);
+}
+
+function askAloud(){
+  speak("Finde " + current.name);
+}
+
+function makeCard(country){
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = flagSVG(country.id) + `<span class="label">${country.name}</span>`;
+  card.addEventListener("click", () => onPick(country, card));
+  return card;
+}
+
+function onPick(country, card){
+  if (locked) return;
+
+  if (country.id === current.id){
+    // RICHTIG
+    locked = true;
+    score++;
+    lightStars();
+    card.classList.add("right");
+    [...el.cards.children].forEach(c => { if (c !== card) c.classList.add("dim"); });
+    el.mascot.classList.remove("cheer"); void el.mascot.offsetWidth; el.mascot.classList.add("cheer");
+    playCheer();
+    confettiBurst();
+    speak(pick(["Tooor! Richtig!", "Super! Genau richtig!", "Jaaa! Richtig!", "Klasse gemacht!"]));
+    setTimeout(nextQuestion, 1700);
+  } else {
+    // FALSCH — kein Abbruch, einfach nochmal
+    card.classList.remove("wrong"); void card.offsetWidth; card.classList.add("wrong");
+    playWrong();
+    speak(pick(["Versuch es nochmal!", "Probier noch eine!", "Fast! Schau nochmal."]));
+  }
+}
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+function winRound(){
+  showScreen("win");
+  playCheer();
+  setTimeout(() => { confettiBurst(); confettiBurst(); }, 150);
+  setTimeout(() => speak("Super gemacht! Du bist ein Flaggen-Held!"), 400);
+}
+
+/* ===================================================================
+   KONFETTI (Canvas)
+   =================================================================== */
+const cv = byId("confetti");
+const cx = cv.getContext("2d");
+let parts = [];
+let rafRunning = false;
+function resizeCanvas(){ cv.width = window.innerWidth; cv.height = window.innerHeight; }
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+const COLORS = ["#ffcb05","#ff5252","#4aa3ff","#57b84a","#ff8f00","#ffffff","#b14aff"];
+function confettiBurst(){
+  for (let i = 0; i < 90; i++){
+    parts.push({
+      x: cv.width/2 + (Math.random()-0.5)*cv.width*0.5,
+      y: cv.height*0.35 + (Math.random()-0.5)*60,
+      vx: (Math.random()-0.5)*9,
+      vy: Math.random()*-10 - 4,
+      g: 0.32 + Math.random()*0.18,
+      size: 6 + Math.random()*8,
+      color: COLORS[Math.floor(Math.random()*COLORS.length)],
+      rot: Math.random()*Math.PI,
+      vr: (Math.random()-0.5)*0.4,
+      life: 0,
+    });
+  }
+  if (!rafRunning){ rafRunning = true; requestAnimationFrame(tick); }
+}
+function tick(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  parts = parts.filter(p => p.life < 220 && p.y < cv.height + 40);
+  parts.forEach(p => {
+    p.life++; p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.vx *= 0.99;
+    cx.save();
+    cx.translate(p.x, p.y); cx.rotate(p.rot);
+    cx.fillStyle = p.color;
+    cx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6);
+    cx.restore();
+  });
+  if (parts.length > 0){ requestAnimationFrame(tick); }
+  else { rafRunning = false; cx.clearRect(0,0,cv.width,cv.height); }
+}
+
+/* ===================================================================
+   EVENTS
+   =================================================================== */
+el.startBtn.addEventListener("click", () => { initAudio(); speak("Los geht's!"); startGame(); });
+el.againBtn.addEventListener("click", () => { initAudio(); startGame(); });
+el.speakBtn.addEventListener("click", () => { initAudio(); askAloud(); });
+
+// Stimmen früh laden (manche Browser liefern sie verzögert)
+window.addEventListener("load", () => setTimeout(pickVoice, 200));
+</script>
+</body>
+</html>
